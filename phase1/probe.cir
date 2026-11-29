@@ -1,0 +1,16 @@
+probe
+.lib /home/johni/.ciel/sky130A/libs.tech/combined/sky130.lib.spice tt
+.temp 27
+Vd d 0 0.9
+Vg g 0 0.6
+Xn d g 0 0 sky130_fd_pr__nfet_01v8 w=10 l=0.5
+Xp dp gp 0 0 sky130_fd_pr__pfet_g5v0d10v5 w=10 l=0.5
+Vdp dp 0 -0.2
+Vgp gp 0 -1.5
+.control
+op
+show all
+print @m.xn.msky130_fd_pr__nfet_01v8[gm] @m.xn.msky130_fd_pr__nfet_01v8[vth] @m.xn.msky130_fd_pr__nfet_01v8[cgg] @m.xn.msky130_fd_pr__nfet_01v8[id]
+print @m.xp.msky130_fd_pr__pfet_g5v0d10v5[gm] @m.xp.msky130_fd_pr__pfet_g5v0d10v5[vth] @m.xp.msky130_fd_pr__pfet_g5v0d10v5[id] @m.xp.msky130_fd_pr__pfet_g5v0d10v5[cdb] @m.xp.msky130_fd_pr__pfet_g5v0d10v5[gds]
+.endc
+.end

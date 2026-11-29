@@ -1,0 +1,5 @@
+
+Checking parameters for BSIM 4.5 model x0:pshort_model.8
+Warning: A2 = 1.10353 is larger than 1. A2 is set to 1 and A1 is set to 0.
+Warning: Pdibl1 = -0.0568158 is negative.
+Warning: Pdibl2 = -0.00127972 is negative.
