@@ -5,7 +5,7 @@ import subprocess, os, math, cmath, tempfile
 PDK = "/home/johni/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
 PASSM = "sky130_fd_pr__pfet_g5v0d10v5"
 def deck(vin, il, corner="tt", temp=27, a0db=60, ugb=5e6, ib=2.5e-6, ceff=100e-12, mode="T",
-         w_m=202, l=0.5, goff=None, fmax=1e8, amid_db=None, cp=100e-15, casc_vcs=None, fast_db=None, fast_pole=50e6, cm=None):
+         w_m=202, l=0.5, goff=None, fmax=1e8, amid_db=None, cp=100e-15, casc_vcs=None, fast_db=None, fast_pole=50e6, cm=None, track_k=None, track_f=50e6):
     gm1 = 100e-6; A0 = 10 ** (a0db / 20); R1 = A0 / gm1; C1 = gm1 / (2 * math.pi * ugb)
     rb = 1.0 / (15 * ib); rl = 1.8 / il
     # DC gate level guess for the bias battery (tracks nothing: ac 0)
@@ -16,6 +16,12 @@ def deck(vin, il, corner="tt", temp=27, a0db=60, ugb=5e6, ib=2.5e-6, ceff=100e-1
     if cm is None: CEFFLINE = f"Ceff out 0 {ceff}"
     else:
         CEFFLINE = (f"Lcm out ncl {cm['esl']}\nRcm ncl ncr {cm['esr']}\nCcm ncr 0 {cm['ceq']}\nC1l out 0 {cm['c1']}")
+    if track_k is None: BUF = "Eb nb 0 n1b 0 1"
+    else:
+        # gate tracking: buffer output = EA output + k0*vin, single-pole tracking bandwidth track_f; DC kept unchanged
+        goff = goff - track_k * vin
+        BUF = (f"Etk nk 0 vin 0 {track_k}\nRtk nk nkf 1k\nCtk nkf 0 {1 / (2 * math.pi * track_f * 1e3)}\n"
+               f"Bb nb 0 V=V(n1b)+V(nkf)")
     if fast_db is None: FAST = ""; VN = "n1"
     else:
         af = 10 ** (fast_db / 20); rf = af / gm1; cf = 1 / (2 * math.pi * fast_pole * rf)
@@ -41,7 +47,7 @@ R1 n1 0 {R1}
 {CZ}
 {FAST}
 Voff n1b {VN} {goff}
-Eb nb 0 n1b 0 1
+{BUF}
 Rb nb g {rb}
 .control
 set wr_singlescale

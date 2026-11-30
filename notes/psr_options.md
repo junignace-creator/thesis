@@ -47,3 +47,21 @@ Design rules for k(f) ~ 1 up to 13.56 MHz:
 2. If it holds: Phase 3 real Type-A EA + VIN-referenced buffer, measure k(f) to 13.56 MHz.
 3. Native NMOS: op check of Vth/Vgs at 1-20 mA with Vsb = 1.8 V.
 4. CFFRC sized for the gds residual, with a mismatch sweep.
+
+## Result: gate-tracking test (phase2/track_sweep.py, results_track.md, track_sweep.json), TT27, 7 spec points
+Worst case over the 7 points. PM is unchanged by tracking (A: 59-95 deg, B: 85-90 deg).
+| config | tracking | worst in-band PSR | 100 kHz | 1 MHz | 13.56 MHz | 45 dB coverage |
+| A E3b + 100 pF | none | +7 dB | -22 | -3 | +6 | 7 kHz |
+| A | k0 1.0, 200 MHz | -8 dB | -41 | -22 | -8 | 74 kHz |
+| B 2-path Af20 + 4 nF cmult | none | -13 dB | -23 | -14 | -16 | 9 kHz |
+| B | k0 0.97, 200 MHz | -31 dB | -40 | -31 | -31 | 63 kHz |
+| B | k0 1.0, 200 MHz | -32 dB | -42 | -33 | -32 | 74 kHz |
+| B | k0 1.0, 10 MHz | -17 dB | -42 | -30 | -17 | 74 kHz |
+Findings:
+- Prediction confirmed: tracking gains ~19-20 dB in the low/mid band (1+gm/gds at the worst point); 45 dB coverage 7-9 kHz -> 63-74 kHz.
+- Remaining limit is the gds path at 2.4 V/20 mA: B with perfect tracking gives -32 dB (estimate was -31). Need ~13 dB more there.
+- Tracking bandwidth matters: 10 MHz tracking loses ~15 dB at 13.56 MHz vs 200 MHz. k0 0.97 vs 1.0 costs only ~1-2 dB.
+- 100 pF is not enough at 13.56 MHz even with tracking (-8 dB); the nF c-multiplier is needed.
+- Fixed over-tracking (k = 1 + gds/gm) cannot fix all points: gds/gm is ~0.12 at 2.4 V/20 mA but ~0.026 at 5 V/20 mA, so k=1.12 would
+  over-cancel at 5 V (residual ~8 mS vs 2.3 mS). Needs adaptive cancellation (CFFRC) or lower gds (longer L, native NMOS cascode).
+Next: reduce the gds residual at low-VIN/high-load (CFFRC sized for gds, longer L, native cascode), then real Type-A EA (Phase 3).
