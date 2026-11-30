@@ -65,3 +65,21 @@ Findings:
 - Fixed over-tracking (k = 1 + gds/gm) cannot fix all points: gds/gm is ~0.12 at 2.4 V/20 mA but ~0.026 at 5 V/20 mA, so k=1.12 would
   over-cancel at 5 V (residual ~8 mS vs 2.3 mS). Needs adaptive cancellation (CFFRC) or lower gds (longer L, native NMOS cascode).
 Next: reduce the gds residual at low-VIN/high-load (CFFRC sized for gds, longer L, native cascode), then real Type-A EA (Phase 3).
+
+## Result: thesis-style CFFRC model (phase2/ffrc_sweep.py, results_ffrc.md, ffrc_sweep.json), TT27
+Mffrc PMOS 5 V W=200 um, fixed Vsg 1.1 V (0.30-0.57 mA, gm 3.1-5.1 mS), gate ripple kf*vin (ideal, 1 kHz-200 MHz), on top of
+config B + ideal main-gate tracking (k0 1, 200 MHz). PM with Mffrc 79-90 deg.
+Worst in-band PSR (dB) per point; columns 2.0/1, 2.1/5, 2.2/10, 2.4/20, 5.0/1, 5.0/5, 5.0/20 (V/mA):
+ off : -38 -34 -33 -32 -47 -39 -36 -> worst -32
+ kf 1.5: -48 -38 -35 -33 -24 -39 -37 -> -24
+ kf 3 : -24 -40 -38 -36 -12 -28 -34 -> -12
+ kf 4 : -20 -33 -38 -37  -8 -24 -31 ->  -8
+Findings:
+- No fixed kf improves the worst case; best fixed setting is effectively "off" (-32 dB).
+- kf>1 helps low-VIN/heavy load by only ~4-5 dB (2.4 V/20 mA: -32 -> -37 at kf 4), less than the ~13 dB expected,
+  and wrecks light load at 5 V (-47 -> -8 dB): the cancellation conductance gm_f*(kf-1) (~15 mS at kf 4) is ~50x the 0.3 mS needed there.
+- Even picking the best kf per point (an ideal adaptive CFFRC on this grid) gives only -37..-48 dB, worst ~-37 at 2.4 V/20 mA and 5 V/20 mA.
+  So something besides the static gds term limits those points (candidates: loop-limited mid band around 1 MHz, Mffrc's own gds/Cgd,
+  c-multiplier impedance, tracking phase). Not yet decomposed.
+Conclusion: a fixed-bias, fixed-gain CFFRC is not enough; it would need load/VIN-adaptive cancellation and we first need to know which
+term limits 2.4 V/20 mA and 5 V/20 mA.
