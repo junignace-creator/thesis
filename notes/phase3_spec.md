@@ -11,7 +11,8 @@ Sources: thesis Table 2 (p. 69), user decisions, Phase 1-2 notes. "A" = assumpti
 | Pass device | pfet_g5v0d10v5, W = 2020 um (10 um x 202), L = 0.5 um, no charge pump | T, Phase 1 |
 | PSR target | >= 45 dB, 10 Hz-13.56 MHz, all loads on/above the dropout curve | T (conditions: A) |
 | PM target | >= 45 deg over 1-20 mA (design target >= 60 deg) | T (60 deg: A) |
-| Total Iq | <= ~300 uA (EA + buffer <= ~120 uA; c-multiplier ~160 uA; divider 9 uA) | D (split: A) |
+| Total Iq | ~400 uA accepted (user, 2026-11-30): buffer ~200 uA, EA core ~20-30 uA, c-multiplier ~160 uA, divider 9 uA | D (split: A) |
+| Gate buffer | complementary: PMOS follower -> NMOS follower in deep n-well, ~100 + 100 uA (|1-k| ~3.5% @13.56 MHz) | gate-drive bench |
 | VREF | 0.9 V, divider ratio 0.5 (100k + 100k) | A, open: user to confirm or allow 1.2 V |
 | Devices | 5 V (g5v0d10v5); native/LVT and deep-n-well isolated NMOS allowed if they help | A |
 
