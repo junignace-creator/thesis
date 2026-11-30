@@ -49,3 +49,18 @@ gm/gds >= 10 needs ~0.1-0.2 V more. At 0.2 V dropout: 20 mA gm/gds 0.4 (TT) / 0.
 Along the gm/gds=5 curve K=beta*gm/(gds+GL) spans ~1.5 (20 mA) to ~4.3 (1 mA) at VIN_min, plus up to ~9 at 5 V/1 mA:
 spread ~15 dB instead of ~35 dB. Proposed spec change (needs user/advisor OK): load-dependent dropout instead of 200 mV at all loads.
 Limits: TT27 and SS85 only; W fixed; gain criterion is mine. phase2/search3 (high-GBW pole-zero) stopped at 120/128 runs.
+
+## Addendum 2: re-evaluation on the load-dependent dropout spec (phase2/redo_spec.py, results_redo_spec.md)
+Spec adopted (user, from SS85 gm/gds>=5): VIN_min = 2.0 V (1-2 mA), 2.1 V (5 mA), 2.2 V (10 mA), 2.3 V (15 mA), 2.4 V (20 mA); VIN_max 5 V.
+Behavioral EA, A0 66 dB, Ceff 30 pF; SS85 and TT at the 4 VIN_min points, TT at 5 V (1/5/20 mA).
+| EA | PM range | loop UGF | f where PSR rises above -45 dB | PSR 100 kHz | PSR 13.56 MHz |
+| E1 plain UGB 0.1M, Ib 10u | 63-89 deg | 0.15-0.8 MHz | 0.25-0.29 kHz | +6 dB | +4..+9 dB |
+| E2 PZ UGB 0.3M Amid -10, Ib 2.5u | 75-100 deg | 0.5-1.7 MHz | 0.74-0.86 kHz | -3 dB | -3..0 dB |
+| E3 PZ UGB 3M Amid 0, Ib 10u | 55-102 deg | 7.5-17 MHz | 7.4-8.6 kHz | -22 dB | +2..+7 dB |
+Findings: loop UGF now varies ~3x across load at VIN_min (was ~40x), so PM is fine for all three.
+EA coverage of 45 dB PSR scales with UGB: ~0.3 kHz, ~0.8 kHz, ~8 kHz. Reaching 100 kHz needs UGB ~40 MHz (not shown feasible).
+E3 needs a loop UGF of 8-17 MHz, i.e. a real EA with >30-50 MHz mid-band bandwidth and a 10 uA buffer: optimistic for 20 uA.
+A stiffer buffer (10 uA) raises 13.56 MHz PSR by ~5-8 dB (gate no longer follows VIN ripple): CFFRC then needs ~50 dB, not ~45 dB.
+Revised EA requirements: A0 >= 66 dB; PZ-type compensation (zero near crossover, Amid ~0 dB); UGB 1-3 MHz; buffer 2.5-10 uA;
+gate swing 0.2-4.1 V; this still leaves the C-multiplier covering ~1-10 kHz up to ~MHz, and CFFRC from MHz to 13.56 MHz.
+Not run: real EA, C-multiplier, CFFRC, other corners for E2/E3; search3 stopped at 30/32 combos (partial).
