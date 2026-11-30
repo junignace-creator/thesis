@@ -7,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ea_core import core, PDK, N, P
 HERE = os.path.dirname(os.path.abspath(__file__))
-def deck(vin, il, mode, cout, corner="tt", temp=27, ib=100e-6, cc=3e-12, rz=0, gf=0, fhp=100e3, ftail=0, fm=4, cin=0.2e-12, rbf=50e6, sc=1):
+def deck(vin, il, mode, cout, corner="tt", temp=27, ib=100e-6, cc=3e-12, rz=0, gf=0, fhp=100e3, ftail=0, fm=4, cin=0.2e-12, rbf=50e6, sc=1, ccref="vin"):
+    CCN = 'vin' if ccref == 'vin' else '0'
     capl = (f"Cout out 0 {cout['c']}" if cout["type"] == "ideal" else
             f"Lcm out ncl {cout['esl']}\nRcm ncl ncr {cout['esr']}\nCcm ncr 0 {cout['ceq']}\nC1l out 0 {cout['c1']}")
     FASTP = "" if not gf else (f"Efd nfd 0 vfb vp 1\nCfd nfd nhp 1n\nRfd nhp 0 {1 / (2 * math.pi * fhp * 1e-9)}\n"
@@ -22,7 +23,7 @@ def deck(vin, il, mode, cout, corner="tt", temp=27, ib=100e-6, cc=3e-12, rz=0, g
 Vin vin 0 {vin} {'ac 1' if mode == 'psr' else ''}
 Vref vp 0 1.2
 {core(it=6e-6 * sc, ipt=5e-6 * sc + ftail / 2, sc=sc).replace('XM1 f1 vp ', 'XM1 f1 VFBX ').replace('XM2 f2 vfb ', 'XM2 f2 vp ').replace('VFBX', 'vfb')}
-{(f'Rz eo ncz {rz}' + chr(10) + f'Cc ncz vin {cc}') if rz else f'Cc eo vin {cc}'}
+{(f'Rz eo ncz {rz}' + chr(10) + f'Cc ncz {CCN} {cc}') if rz else f'Cc eo {CCN} {cc}'}
 {FASTP}XP 0 eo x1 x1 {P} w=10 l=0.5 m=4
 Ip vin x1 {ib}
 XB vin x1 g g {N} w=10 l=0.5 m=4

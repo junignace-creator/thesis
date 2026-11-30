@@ -1,0 +1,196 @@
+<main>
+<header class="top">
+  <div class="eyebrow">MSEE thesis progress report · SKY130 · ngspice</div>
+  <h1>Capless LDO error amplifier: where the design stands</h1>
+  <p class="lede">A transistor-level folded-cascode error amplifier now closes the loop around the real 5 V pass device with a phase margin of 65–79° at every tested load and supply. PSR meets 45 dB up to about 70–280 kHz and falls short above that. This report shows how we got there, including the phase-margin problem and why the dropout depends on the load.</p>
+  <p class="meta">All results are simulated at the typical corner (TT, 27 °C) unless a corner is named. Bias references, Rz, Cc and the c-multiplier are still ideal elements. Section 8 lists exactly what is and is not verified.</p>
+</header>
+
+<h2>1. Summary against the targets</h2>
+<div class="kv">
+  <div><b>65–79°</b><span>phase margin, 7 load and VIN points (target ≥ 45°, design goal 60°)</span></div>
+  <div><b>−58 to −62 dB</b><span>PSR at 1 kHz (target ≤ −45 dB)</span></div>
+  <div><b>71–282 kHz</b><span>frequency up to which PSR stays below −45 dB</span></div>
+  <div><b>−25 dB</b><span>worst PSR anywhere up to 13.56 MHz (about 20 dB short)</span></div>
+</div>
+<div class="scroll"><table>
+<tr><th>Requirement (thesis Table 2, p. 69)</th><th>Result</th><th>Status</th></tr>
+<tr><td>PMOS pass device, no charge pump</td><td>5 V PMOS, 2020 µm / 0.5 µm; no charge pump anywhere</td><td><span class="pill ok">met</span></td></tr>
+<tr><td>Phase margin ≥ 45° over 1–20 mA</td><td>65–79° at 7 points; was 0–16° before the zero (section 4)</td><td><span class="pill ok">met</span></td></tr>
+<tr><td>PSR ≥ 45 dB from DC to 100 kHz</td><td>met to 71–282 kHz, depending on load and VIN</td><td><span class="pill warn">partly</span></td></tr>
+<tr><td>PSR ≥ 45 dB up to 13.56 MHz</td><td>−26 to −45 dB at 13.56 MHz, −26 to −37 dB at 1 MHz, worst −25 dB</td><td><span class="pill bad">not yet</span></td></tr>
+<tr><td>Load range 1–20 mA</td><td>regulates 1–20 mA only above a load-dependent dropout curve (section 3)</td><td><span class="pill warn">spec change</span></td></tr>
+</table></div>
+<p>The remaining gap lies between roughly 200 kHz and 13.56 MHz and is worst at low VIN with heavy load. Section 5 explains the two mechanisms behind it: the pass device's drain conductance and the output-node pole of the EA.</p>
+
+<h2>2. Design context and decisions</h2>
+<div class="scroll"><table>
+<tr><th>Item</th><th>Value</th><th>Origin</th></tr>
+<tr><td>VOUT</td><td>1.8 V</td><td>your decision</td></tr>
+<tr><td>VIN range</td><td>2.0 V to 5.0 V</td><td>your decision (the thesis gives none)</td></tr>
+<tr><td>Load</td><td>1–20 mA, resistive in simulation</td><td>thesis Table 2</td></tr>
+<tr><td>Pass device</td><td><code>pfet_g5v0d10v5</code>, W = 2020 µm (10 µm × 202), L = 0.5 µm</td><td>sized for 20 mA at VIN = 2.0 V, worst of 15 PVT corners</td></tr>
+<tr><td>VREF and divider</td><td>1.2 V, 100 kΩ / 200 kΩ (β = 0.667)</td><td>assumed; 1.2 V gives the NMOS input pair headroom</td></tr>
+<tr><td>Dropout</td><td>load-dependent, 0.2 V at 1–2 mA up to 0.6 V at 20 mA</td><td>your decision, derived in section 3</td></tr>
+<tr><td>Current budget</td><td>about 400 µA total</td><td>your decision: 200 µA gate buffer, 20–30 µA EA core, about 160 µA c-multiplier, 6 µA divider</td></tr>
+<tr><td>Output capacitor</td><td>4 nF equivalent (c-multiplier), ESR 1.2 Ω, ESL 0.8 nH, 200 pF load capacitance</td><td>fitted to Zarate-Roldan et al., IEEE TVLSI 2016</td></tr>
+</table></div>
+<figure>{{SYSTEM}}<figcaption>Figure 1. Loop structure. The pass device's source is VIN, so ripple on VIN reaches the output through its gm unless the gate follows VIN. That is why Cc and Rz connect to VIN and not to ground.</figcaption></figure>
+
+<h2>3. Why the dropout depends on the load</h2>
+<p>A flat 0.2 V dropout at 20 mA does not work with this pass device. The computation below shows why, and how the load-dependent curve was chosen.</p>
+<h3>3.1 At 2.0 V and 20 mA the pass device is a resistor</h3>
+<div class="eq">Vsd = VIN − VOUT = 2.0 − 1.8 = 0.2 V        I = 20 mA
+Ron ≈ Vsd / I = 0.2 / 0.02 = 10 Ω
+
+Gate needed for 20 mA (simulated): Vg = 0.35 V  →  Vsg = 2.0 − 0.35 = 1.65 V
+Threshold (TT, L = 0.5 µm): |Vth| = 0.92 V   →   Vov = Vsg − |Vth| ≈ 0.73 V
+Saturation needs Vsd ≥ Vov:  0.20 V &lt; 0.73 V   →   triode</div>
+<p>The device delivers the current. It simply cannot regulate: in triode its gain gm/gds falls below one. Simulated at W = 2020 µm: gm = 30.4 mS, gds = 80.1 mS, so gm/gds = 0.38 (TT) and 0.27 (SS, 85 °C).</p>
+<h3>3.2 What that does to the loop</h3>
+<p>With the output node load G<sub>L</sub> = I / VOUT and feedback factor β, the DC loop gain contributed by the pass stage is</p>
+<div class="eq">K = β · gm / (gds + GL)        T0 = A0 · K        (A0 = EA gain, β = 0.5 in this comparison)
+
+2.0 V / 20 mA :  GL = 20 mA / 1.8 V = 11.1 mS
+                 K = 0.5 · 30.4 / (80.1 + 11.1) = 0.167
+5.0 V /  1 mA :  gm = 15.2 mS, gds = 0.283 mS, GL = 0.556 mS
+                 K = 0.5 · 15.2 / (0.283 + 0.556) = 9.06
+
+spread = 9.06 / 0.167 = 54  →  34.7 dB</div>
+<p>One fixed EA would need to be both a high-gain amplifier at the worst load and a stable low-gain one at the lightest load. That 35 dB spread is what broke phase margin in the first behavioral runs: the crossover moved by a factor of about 40 between operating points.</p>
+<h3>3.3 Why a wider device does not rescue it</h3>
+<ul>
+<li>Doubling the width to 4040 µm raises gm/gds at 2.0 V / 20 mA only from 0.38 to 1.13, and raises the gate capacitance from 2.2 to 3.6 pF.</li>
+<li>Carrying 20 mA at 0.1 V of dropout would need about 4170 µm (worst corner), for the same triode problem.</li>
+<li>Raising VIN a little helps far more than widening: at 20 mA, gm/gds is 0.38 at 2.0 V, 3.4 at 2.2 V, 8.0 at 2.4 V and 15.6 at 2.8 V.</li>
+</ul>
+<h3>3.4 Choosing the dropout curve</h3>
+<p>We simulated the pass device across VIN = 2.0–3.0 V and loads of 1–20 mA, at TT and at SS 85 °C (the weakest corner). The rule: keep gm/gds at or above 5 at SS 85 °C.</p>
+<figure>{{GAINMAP}}<figcaption>Figure 2. Pass-device gm/gds against VIN at each load (TT). Each curve crosses the gm/gds = 5 line at a higher VIN as the load rises. The dashed red line at 1 marks where the device stops giving any voltage gain.</figcaption></figure>
+<div class="scroll"><table>
+<tr><th>Load</th><th>VIN_min (dropout)</th><th>gm/gds at that point, TT / SS 85 °C</th><th>K at that point (SS)</th><th>gm/gds at VIN = 2.0 V (SS), i.e. 0.2 V dropout</th></tr>
+{{DROPTABLE}}
+</table></div>
+<p>The dropout needed is close to a straight line: <b>Vdo ≈ 0.2 V + 0.02 V × (I in mA)</b>, giving 0.2 V at 1–2 mA, 0.3 V at 5 mA, 0.4 V at 10 mA, 0.5 V at 15 mA and 0.6 V at 20 mA. With this curve, K runs from about 1.5 (20 mA) to about 4.3 (1 mA) at VIN_min, so the spread drops from 35 dB to roughly 9 dB. Even including 5 V operation, where K reaches 9, the total spread is about 15 dB.</p>
+<div class="note"><b>Cost and consequence.</b> Pass-device dissipation at 20 mA and 0.6 V is 12 mW, against 4 mW at 0.2 V. At VIN = 5 V it is 64 mW whichever device is used, because heat is set by (VIN − VOUT) × I. This is a change from the flat 0.2 V assumption and needs the rectifier to deliver at least 2.4 V at 20 mA. The thesis gives no dropout number, so the change does not contradict it, but it is worth confirming with your advisor.</div>
+
+<h2>4. The phase-margin problem and how it was solved</h2>
+<h3>4.1 The problem</h3>
+<p>The first real closed-loop runs, with the folded cascode, the buffer and the 4 nF c-multiplier, gave a phase margin between 0° and 16° at every operating point. The EA behaves as an integrator, and so does the output node once the output capacitance dominates. Two integrators in cascade give nearly −180° of phase at crossover.</p>
+<div class="eq">EA dominant pole  fp = UGB / A0 = 2.5 MHz / 2000  ≈ 1.3 kHz        UGB = gm1 / (2π Cc) = 52 µS / (2π · 3 pF) = 2.8 MHz (sim 2.5 MHz)
+Output pole       fo = (gds + GL) / (2π Cout)
+                  2.4 V / 20 mA :  19.8 mS / (2π · 4 nF) = 0.79 MHz
+                  2.0 V /  1 mA :   1.5 mS / (2π · 4 nF) = 60 kHz
+Loop crossover is at 1–2.5 MHz, above both poles → slope −40 dB/dec, phase ≈ −180°, PM ≈ 0–16°</div>
+<h3>4.2 The fix: a zero from a series resistor</h3>
+<p>Placing a resistor Rz in series with the compensation capacitor adds a zero at 1/(2π Rz Cc). Above it the EA's gain stops falling and flattens at gm1 × Rz, so only one integrator is left at crossover.</p>
+<div class="eq">fz = 1 / (2π · 80 kΩ · 3 pF) = 0.66 MHz
+Mid-band EA gain = gm1 · Rz = 52 µS · 80 kΩ = 4.2  (12.4 dB)
+The zero sits below the crossover at heavy load (up to 8 MHz) and just under it at 1 mA (1.5 MHz)</div>
+{{BODE_LIGHT}}
+<figcaption>Figure 3. Loop gain and phase at 2.0 V / 1 mA, the lightest-load, lowest-supply point. Without Rz (red) the phase reaches the −180° line at crossover and PM is 2°. With Rz = 80 kΩ (teal) PM is 65°.</figcaption>
+{{BODE_HEAVY}}
+<figcaption>Figure 4. The same comparison at 2.4 V / 20 mA: PM improves from 16° to 79°.</figcaption>
+{{BODE_5V}}
+<figcaption>Figure 5. At 5 V / 20 mA PM improves from 8° to 74°, and the crossover moves out to 7.9 MHz.</figcaption>
+<h3>4.3 Choosing Rz</h3>
+<div class="scroll"><table>
+<tr><th>Rz</th><th>Zero</th><th>PM range</th><th>PM at the 7 points (2.0/1, 2.1/5, 2.2/10, 2.4/20, 5/1, 5/5, 5/20)</th><th>Worst PSR up to 13.56 MHz</th></tr>
+{{RZTABLE}}
+</table></div>
+<ul>
+<li><b>Too small (10–30 kΩ):</b> the zero at 1.8–5.3 MHz sits above the 1 mA crossover (about 1 MHz), so the lead has not arrived and PM stays at 11–37° at those points.</li>
+<li><b>Too large (120 kΩ):</b> the zero drops to 0.44 MHz and the crossover climbs to 11 MHz at heavy load, running into the output-node pole of the EA (section 5.3). PM falls back to 63° at 5 V / 20 mA and 13.56 MHz PSR worsens.</li>
+<li><b>Chosen: Rz = 80 kΩ,</b> which gives 65–79° at every point, meeting the 60° design goal and not only the 45° minimum.</li>
+</ul>
+<p>The behavioral model had reached the same conclusion earlier. A single-pole EA with an output capacitor gave PM near 0° at light load, and the pole-zero EA (zero near 3 MHz) gave 55–102°. The Rz version reproduces that fix in real transistors.</p>
+
+<h2>5. PSR: what works and what is left</h2>
+<h3>5.1 Ripple enters through the pass device's gm</h3>
+<p>The pass device's source is on VIN. If the gate is held fixed, VIN ripple changes the source-gate voltage and drives a ripple current of gm × vin into the output. For a gate that follows VIN with gain k:</p>
+<div class="eq">gate fixed (k = 0) :  PSR ≈ (gm + gds) · Zo / (1 + T)
+gate tracks VIN    :  PSR ≈ gds · Zo / (1 + T)       improvement = 1 + gm/gds
+
+2.4 V / 20 mA: gm = 69.8 mS, gds = 8.7 mS  →  1 + 8.0 = 9  →  19 dB   (simulated: 19–20 dB)</div>
+<h3>5.2 Tying Cc and Rz to VIN makes the gate follow VIN</h3>
+<p>Above the EA pole (about 1.3 kHz) the impedance at the EA output node is set by Rz and Cc, which go to VIN. That node, and through the buffer the pass gate, then move with VIN. Below the pole, loop gain of 60–66 dB handles the ripple. Measured gate-to-VIN tracking error, 100 kHz to 13.56 MHz: 3–4%. With Cc tied to ground instead, the gate hardly tracks VIN at all (96–97% error).</p>
+<figure>{{TRACK}}<figcaption>Figure 6. PSR with Cc tied to VIN (solid) against Cc tied to ground (dashed, orange and amber), at 2.4 V / 20 mA and 5 V / 1 mA. Grounded capacitors lose the tracking and lose the tracking: the worst PSR is 17 dB worse at 2.4 V / 20 mA (−8 against −25 dB) and 27 dB worse at 5 V / 1 mA (−9 against −36 dB).</figcaption></figure>
+<h3>5.3 Results at the chosen design</h3>
+<figure>{{PSR}}<figcaption>Figure 7. PSR against ripple frequency at the seven operating points. The green dashed line is the −45 dB target.</figcaption></figure>
+<div class="scroll"><table>
+<tr><th>Point</th><th class="num">1 kHz</th><th class="num">100 kHz</th><th class="num">1 MHz</th><th class="num">13.56 MHz</th><th class="num">worst up to 13.56 MHz</th><th>stays below −45 dB up to</th></tr>
+{{PSRTABLE}}
+</table></div>
+<h3>5.4 What limits the rest</h3>
+<ul>
+<li><b>The drain path.</b> Perfect gate tracking cancels the gm path but not the gds path. With the 4 nF output capacitor at 13.56 MHz and 2.4 V / 20 mA, Zc = 1/(2π · 13.56 MHz · 4 nF) = 2.9 Ω and gds · Zc = 8.7 mS · 2.9 Ω = 0.025, which is −32 dB. That matches the behavioral result for perfect tracking (−32 dB). Reaching −45 dB through this path needs Zc ≤ 0.65 Ω, which is about 18 nF.</li>
+<li><b>Why a capacitor alone was never enough.</b> Without tracking, −45 dB at 13.56 MHz needs Zc ≤ 1/((gm + gds) × 178) = 0.072 Ω, which is about 164 nF. A c-multiplier of that size is not practical.</li>
+<li><b>The EA's output-node pole.</b> Measuring each internal node's own pole put the fold nodes at about 100 MHz, the mirror node at about 71 MHz and the gate at about 89 MHz, but the EA output node, from its excess phase, at about 20 MHz (Rz times about 0.1 pF of parasitic capacitance). That pole adds 27° of lag at 10 MHz and prevents widening the mid-band with a fast path.</li>
+</ul>
+
+<h2>6. The circuit</h2>
+<p>Every transistor below is a SKY130 5 V device (<code>sky130_fd_pr__nfet_g5v0d10v5</code> or <code>pfet_g5v0d10v5</code>). The folded cascode is the earlier design, with its compensation moved to VIN and a series Rz added. The drawings were produced from the simulation netlist, not exported from xschem.</p>
+<figure>{{EASCH}}<figcaption>Figure 8. Error amplifier, gate buffer and pass device. Sizes are W/L in µm times multiplier. Tail 6 µA, top PMOS sources 5 µA each, buffer 100 + 100 µA. The cascode bias nodes (Vbp, Vbpc, Vbnc, Vbt) come from diode-connected reference devices (1 µA ideal references). The NMOS follower Mnf has its body tied to its source, which requires a deep n-well.</figcaption></figure>
+<div class="scroll"><table>
+<tr><th>Block</th><th>Devices</th><th>Role</th></tr>
+<tr><td>Input pair</td><td>M1, M2: 10 µm / 1 µm × 2</td><td>NMOS pair, VFB and VREF = 1.2 V</td></tr>
+<tr><td>Tail</td><td>M5: 10 µm / 1 µm × 12</td><td>6 µA</td></tr>
+<tr><td>Top sources</td><td>M3, M4: 10 µm / 1 µm × 10</td><td>5 µA each</td></tr>
+<tr><td>Cascodes</td><td>M6, M7 (PMOS), M8, M9 (NMOS): 10 µm / 0.8 µm × 3</td><td>wide-swing, biased by diode-connected devices at 1/4 W/L</td></tr>
+<tr><td>Mirror</td><td>M10, M11: 10 µm / 1 µm × 2</td><td>wide-swing cascode mirror, gates on n1</td></tr>
+<tr><td>Compensation</td><td>Rz 80 kΩ in series with Cc 3 pF, to VIN</td><td>pole, zero and ripple tracking</td></tr>
+<tr><td>Gate buffer</td><td>PMOS follower then NMOS follower, 10 µm / 0.5 µm × 4 each, 100 µA + 100 µA</td><td>drives the pass gate (1.2–2.2 pF)</td></tr>
+<tr><td>Pass device</td><td>10 µm / 0.5 µm × 202</td><td>2020 µm total</td></tr>
+</table></div>
+<h3>Why this buffer</h3>
+<p>The gate must sit about 0.9–1.4 V below VIN, so the buffer has to work from VIN = 2.0 V. We compared six buffers against both gate tracking at 13.56 MHz and swing:</p>
+<div class="scroll"><table>
+<tr><th>Buffer</th><th>Tracking error at 13.56 MHz (100 µA)</th><th>Verdict</th></tr>
+<tr><td>PMOS follower then NMOS follower in deep n-well</td><td>4.7–5.3% (3.3–3.7% at 200 µA)</td><td><span class="pill ok">used</span></td></tr>
+<tr><td>NMOS follower alone, deep n-well</td><td>2.6–2.9%</td><td><span class="pill bad">swing: needs core output within 0.06–0.14 V of VIN</span></td></tr>
+<tr><td>NMOS follower, body at ground</td><td>13.5%, low-frequency gain 0.865</td><td><span class="pill bad">body effect</span></td></tr>
+<tr><td>Native NMOS follower, body at ground</td><td>11–13%</td><td><span class="pill bad">body effect</span></td></tr>
+<tr><td>PMOS follower alone</td><td>4–6% at 5 V only</td><td><span class="pill bad">infeasible at low VIN</span></td></tr>
+</table></div>
+
+<h2>7. Approaches that did not work</h2>
+<div class="scroll"><table>
+<tr><th>Attempt</th><th>Result</th><th>Why</th></tr>
+<tr><td>Output capacitor alone for mid-band PSR</td><td>no improvement from 8 kHz to 1 MHz</td><td>below crossover the capacitor lowers both the ripple path and the loop gain by the same factor; above it, about 164 nF is needed</td></tr>
+<tr><td>Fixed-gain CFFRC added to the main gate tracking</td><td>worst case stayed at −32 dB; at 5 V / 1 mA it got worse (−47 to −8 dB)</td><td>the gds residual varies about 30× across operating points, so one fixed cancelling gain over-cancels at light load</td></tr>
+<tr><td>Second input pair as a fast path, injecting into the fold nodes</td><td>loop gain fell 14 dB, 1 kHz PSR from −62 to −34 dB</td><td>extra drain conductance and current at the fold nodes lowered the core's output resistance</td></tr>
+<tr><td>Whole core scaled 3× and 4.5×</td><td>1 MHz PSR improved about 8 dB, PM collapsed at heavy load</td><td>every parasitic capacitance grew, moving the EA's internal poles into the loop's crossover</td></tr>
+<tr><td>Paper's approach on a PMOS (4 nF c-multiplier, flat wide EA)</td><td>stable, PSR no better</td><td>the paper uses an NMOS source follower, where ripple enters through 1/(gm·rds); a PMOS passes it through gm</td></tr>
+</table></div>
+
+<h2>8. What is verified and what is not</h2>
+<h3>Idealized in the simulations</h3>
+<ul>
+<li>The 1 µA reference currents, the gate buffer's two 100 µA bias sources, and VREF (no ripple of its own).</li>
+<li>Rz and Cc (ideal R and C), the feedback divider and the load resistor.</li>
+<li>The c-multiplier: a passive model (4 nF, ESR 1.2 Ω, ESL 0.8 nH, 200 pF load capacitance). It is not a transistor-level circuit and its own current (about 160 µA) is an estimate from the paper.</li>
+</ul>
+<h3>Not yet run</h3>
+<ul>
+<li>Process, voltage and temperature corners for the closed loop (only TT 27 °C), Monte Carlo and offset (target ≤ 9 mV at 3σ).</li>
+<li>A current-source load, and load capacitance variations.</li>
+<li>The CFFRC itself. Thesis Figs. 9–12 could not be viewed, so the +13 dB and −32.7 dB bench numbers were not reproduced.</li>
+</ul>
+<h3>Assumptions you may want to confirm</h3>
+<ul>
+<li>VREF = 1.2 V and the 100 kΩ / 200 kΩ divider.</li>
+<li>A deep n-well is available for the NMOS follower. In simulation this is the body tied to the source. The well's own parasitic capacitances are not modeled. If it is not allowed, the fallback follower loses about 13% of tracking.</li>
+<li>The load-dependent dropout curve and the requirement of at least 2.4 V at 20 mA from the rectifier.</li>
+<li>PSR at exactly the dropout curve, or with margin above it. This choice is worth about 10 dB.</li>
+</ul>
+
+<h2>9. Next steps</h2>
+<ol>
+<li>Replace the ideal bias sources with transistor current sources and confirm gate tracking still holds.</li>
+<li>Size the EA against the spec (gain at 5 V, offset, swing) and re-tune Rz and Cc.</li>
+<li>Run the closed loop over the five process corners and three temperatures.</li>
+<li>Reduce the output-node capacitance and revisit a fast path, now that its limit is known.</li>
+<li>Model the CFFRC for the residual drain-conductance path, adaptive to load and VIN, then draw the xschem schematic.</li>
+</ol>
+<p class="meta">Scripts, data and notes: <code>~/error_amplifier</code> on branch <code>redesign</code> (phase1/, phase2/, phase3/, notes/). Sources for this report's figures: phase2/passmap.json and phase3/fig_data.json.</p>
+</main>
