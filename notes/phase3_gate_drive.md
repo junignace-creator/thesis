@@ -35,3 +35,20 @@ Findings:
 - With Cc to ground the gate does not track at all (1-k ~96-97%): the old EA's grounded caps would have thrown away the ~20 dB.
 - A0 60.7 dB at 5 V (old known issue) is below 66 dB but above the ~52 dB needed at 5 V. UGB 2.5 MHz ~ target 3 MHz.
 Not yet: two-path fast path, real reference currents, corners, closed loop with real core.
+
+# Phase 3, step 4: closed loop with the real core (phase3/loop_real.py; rz.log, rz2.log, loop_real_rz*.json)
+Real folded cascode (inputs swapped for correct polarity: vfb on M1), Cc 3 pF + series Rz to VIN, complementary buffer 100+100 uA (ideal
+sources), real pass, VREF 1.2 V, divider 100k/200k, resistive load, TT27. First run had wrong polarity (VOUT collapsed to 0): discarded.
+4 nF c-multiplier model (ESR 1.2 ohm, ESL 0.8 nH, C1 200 pF):
+| Rz | PM range | loop UGF | worst in-band PSR | 1 MHz | 13.56 MHz |
+| 0 | 0-16 deg | 1.0-2.4 MHz | -3..+2 dB | | |
+| 30k | 32-68 | 1.0-3.5 | -18..-28 | -21..-32 | -29..-50 |
+| 50k | 48-79 | 1.2-5.2 | -22..-32 | -24..-34 | -28..-48 |
+| 80k | 65-79 | 1.5-7.9 | -25..-36 | -26..-37 | -26..-45 |
+| 120k | 63-76 | 2.1-11.2 | -25..-39 | -29..-40 | -24..-42 |
+All Rz: 1 kHz -58..-62 dB; 45 dB holds to 71-282 kHz (matches behavioral tracking test).
+100 pF output cap: 13.56 MHz stays -7..-19 dB and several points lose a defined crossover -> dropped; 4 nF c-multiplier is the choice.
+Choice: Rz = 80 kohm (zero ~0.66 MHz): PM 65-79 deg at all 7 points (meets the 60 deg design target), worst in-band -25 dB at 2.2-2.4 V heavy load.
+Gap to 45 dB: ~20 dB at heavy load / low VIN between ~200 kHz and 13.56 MHz (gds path + loop rolloff), ~9 dB at 5 V/1 mA.
+Behavioral reference (two-path + tracking + 4 nF) was -32 dB worst; the real single-path core is ~7 dB short of that.
+Still ideal: 1 uA references, buffer bias sources, Rz/Cc, VREF, c-multiplier. TT only.
