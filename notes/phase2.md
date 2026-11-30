@@ -41,3 +41,11 @@ VIN 5 V/1 mA: gm 15 mS, gds 0.28 mS -> T0 79 dB at A0 60 dB.
   and likely too tight with a 100k+100k divider.
 ## Not done
 SS/FF corners for the search; PSR second pass on passing combos; real EA instead of behavioral; C-multiplier and CFFRC.
+
+## Addendum: pass-device map and load-dependent dropout (phase2/pass_map.py, results_passmap.md)
+Pass W=2020 um L=0.5 (sized for 20 mA at VIN 2.0 V worst PVT). gm/gds >= 5 (SS 85C, worst) needs dropout:
+<=2 mA 0.2 V; 5 mA 0.3 V; 10 mA 0.4 V; 15 mA 0.5 V; 20 mA 0.6 V  ~ Vdo(I) = 0.2 V + 0.02 V/mA * I.
+gm/gds >= 10 needs ~0.1-0.2 V more. At 0.2 V dropout: 20 mA gm/gds 0.4 (TT) / 0.3 (SS) -> triode.
+Along the gm/gds=5 curve K=beta*gm/(gds+GL) spans ~1.5 (20 mA) to ~4.3 (1 mA) at VIN_min, plus up to ~9 at 5 V/1 mA:
+spread ~15 dB instead of ~35 dB. Proposed spec change (needs user/advisor OK): load-dependent dropout instead of 200 mV at all loads.
+Limits: TT27 and SS85 only; W fixed; gain criterion is mine. phase2/search3 (high-GBW pole-zero) stopped at 120/128 runs.

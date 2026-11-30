@@ -5,19 +5,25 @@ import subprocess, os, math, cmath, tempfile
 PDK = "/home/johni/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
 PASSM = "sky130_fd_pr__pfet_g5v0d10v5"
 def deck(vin, il, corner="tt", temp=27, a0db=60, ugb=5e6, ib=2.5e-6, ceff=100e-12, mode="T",
-         w_m=202, l=0.5, goff=None, fmax=1e8):
+         w_m=202, l=0.5, goff=None, fmax=1e8, amid_db=None, cp=100e-15, casc_vcs=None):
     gm1 = 100e-6; A0 = 10 ** (a0db / 20); R1 = A0 / gm1; C1 = gm1 / (2 * math.pi * ugb)
     rb = 1.0 / (15 * ib); rl = 1.8 / il
     # DC gate level guess for the bias battery (tracks nothing: ac 0)
     if goff is None: goff = vin - 1.3
     Lfb = "Vt vfb fbd dc 0 ac 1" if mode == "T" else "Rfb fbd vfb 1m"
+    OP2 = '' if casc_vcs is None else f'print v(d1) @m.x2.m{PASSM}[gm] @m.x2.m{PASSM}[gds]'
     vin_ac = "ac 1" if mode == "psr" else ""
+    if casc_vcs is None: PASSDEV = f"X1 out g vin vin {PASSM} w=10 l={l} m={w_m}"
+    else: PASSDEV = (f"X1 d1 g vin vin {PASSM} w=10 l={l} m={w_m}\nX2 out vc d1 vin {PASSM} w=10 l={l} m={w_m}\n"
+                     f"Vc vin vc {casc_vcs}")
+    if amid_db is None: CZ = f"C1 n1 0 {C1}"
+    else: CZ = f"Rz n1 nz {10 ** (amid_db / 20) / gm1}\nC1 nz 0 {C1}\nCp n1 0 {cp}"
     return f"""* ldo loop {mode}
 .lib {PDK} {corner}
 .temp {temp}
 Vin vin 0 {vin} {vin_ac}
 Vref vp 0 0.9
-X1 out g vin vin {PASSM} w=10 l={l} m={w_m}
+{PASSDEV}
 RL out 0 {rl}
 Ceff out 0 {ceff}
 Rd1 out fbd 100k
@@ -25,7 +31,7 @@ Rd2 fbd 0 100k
 {Lfb}
 G1 0 n1 vfb vp {gm1}
 R1 n1 0 {R1}
-C1 n1 0 {C1}
+{CZ}
 Voff n1b n1 {goff}
 Eb nb 0 n1b 0 1
 Rb nb g {rb}
@@ -35,6 +41,7 @@ set numdgt=8
 op
 print v(out) v(g) v(fbd) v(vfb) i(Vin)
 print @m.x1.m{PASSM}[gm] @m.x1.m{PASSM}[gds] @m.x1.m{PASSM}[id] @m.x1.m{PASSM}[cgg]
+{OP2}
 ac dec 15 10 {fmax}
 wrdata OUTFILE v(fbd) v(vfb) v(out) v(g)
 .endc
