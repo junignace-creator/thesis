@@ -35,7 +35,7 @@ set numdgt=8
 op
 print v(out) v(g) v(fbd) v(vfb) i(Vin)
 print @m.x1.m{PASSM}[gm] @m.x1.m{PASSM}[gds] @m.x1.m{PASSM}[id] @m.x1.m{PASSM}[cgg]
-ac dec 25 10 {fmax}
+ac dec 15 10 {fmax}
 wrdata OUTFILE v(fbd) v(vfb) v(out) v(g)
 .endc
 .end

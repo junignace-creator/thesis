@@ -1,0 +1,43 @@
+# Phase 2: loop model, EA requirements
+
+Setup: phase2/loop.py (real pfet_g5v0d10v5 pass, W=2020 um L=0.5, sized for 20 mA at VIN_min 2.0 V worst PVT),
+behavioral EA = gm stage (A0, UGB) + buffer (Rb=1/(15*Ib)), ideal Ceff at VOUT, VOUT 1.8 V, VREF 0.9 V (beta 0.5),
+100k/100k divider. Results: results_s1.md (VIN x load), results_s2.md (corners), results_s3.md (single-knob sweeps),
+results_search.md (joint UGB x Ceff x Ib, A0 66 dB, TT27).
+Decisions (user): VIN 2.0-5.0 V, dropout 200 mV at VIN_min.
+
+## Assumptions (mine, not thesis)
+Ceff ideal (stand-in for C-multiplier, value unknown); EA has no PSR of its own and a single pole; TT27 for the search;
+VREF 0.9 V; gate floor 0.2 V. Thesis +13 dB gate-fixed PSR (Fig 11) not checked (figure not viewable).
+
+## Hand model (verified in ngspice within ~0.5 dB)
+T0 = A0*beta*gm/(gds+GL),  PSR_lf = 20log[(gm+gds)/(gds+GL)] - 20log(1+T0).
+VIN 2 V/20 mA: gm 30 mS, gds 80 mS (triode, gm/gds 0.38), GL 11 mS -> T0 = 0.167*A0 (44 dB at A0 60 dB).
+VIN 5 V/1 mA: gm 15 mS, gds 0.28 mS -> T0 79 dB at A0 60 dB.
+
+## Findings
+1. A0 sets only low-frequency PSR (1 dB per dB) and does not change UGF or PM (S3, fixed numerics).
+   For -45 dB at 1 kHz: A0 >= ~63.5 dB (TT) / ~66 dB (SS 85C) at VIN 2 V, 20 mA; ~51 dB at VIN 5 V.
+2. PM is set by pole placement. EA gm-stage and output node act as two integrators at crossover; the buffer's gate
+   pole (1/(2 pi Rb Cgg), Cgg 1.2-2.2 pF) adds more. Worst case is light load, high VIN (5 V/1 mA), then 2 V/1 mA.
+3. Joint search (PM >= 45 deg at all 5 points, TT): only UGB 0.1 MHz (Ceff 10/30/100 pF) or 0.3 MHz (Ceff 10 pF)
+   WITH buffer Ib = 10 uA pass. At Ib 2.5 uA best is 43 deg (0.1 MHz, 10 pF). UGB >= 1 MHz never passes.
+   Ceff matters little (10 pF vs 100 pF: ~15-20 deg); Ib and UGB dominate.
+4. Consequence for the thesis band split: the EA with PM >= 45 deg everywhere has loop gain ~UGB/f.
+   45 dB PSR holds only below ~UGB/A_req: ~80 Hz at VIN 2 V/20 mA, ~270 Hz at VIN 5 V (UGB 0.1 MHz).
+   The thesis assumption that the EA covers < 100 kHz does not hold; the C-multiplier would have to
+   cover ~0.1-1 kHz upward, which is a very large ask. Needs advisor discussion or a different
+   compensation (pole-zero / adaptive / two-stage) to get more loop bandwidth at light load.
+5. 13.56 MHz PSR (-1 to -6 dB in all EA settings) is set by the pass source path (gm+gds ~0.11 S at 20 mA);
+   only the gate-coupling/CFFRC path can reach 45 dB. A stiff buffer (high Ib) worsens it (+19 dB at 40 uA).
+6. 1 mA / 5 V PM falls sharply with Ceff-independent buffer pole: buffer current vs HF PSR is a direct trade.
+
+## EA requirements (first pass; optimistic since EA is single-pole in the model)
+- A0 >= ~66 dB (worst corner, VIN 2 V/20 mA); ~52 dB suffices at VIN 5 V.
+- UGB (gm-stage, before buffer): ~0.1-0.3 MHz at Ib 10 uA; loop UGF is then a few hundred kHz.
+- Buffer: Ib ~10 uA (gm ~150 uS) into 1.2-2.2 pF, or an adaptive buffer (more current at light load / high VIN).
+- Output swing: gate 0.2-0.35 V (VIN 2 V, 20 mA) up to ~3.7-4.1 V (VIN 5 V); tracks VIN - ~1.3 V.
+- Quiescent: EA ~6-8 uA + buffer ~10 uA + divider (200k -> 9 uA at 1.8 V) is already ~25-27 uA; old 20 uA budget is unconfirmed
+  and likely too tight with a 100k+100k divider.
+## Not done
+SS/FF corners for the search; PSR second pass on passing combos; real EA instead of behavioral; C-multiplier and CFFRC.
