@@ -64,3 +64,12 @@ A stiffer buffer (10 uA) raises 13.56 MHz PSR by ~5-8 dB (gate no longer follows
 Revised EA requirements: A0 >= 66 dB; PZ-type compensation (zero near crossover, Amid ~0 dB); UGB 1-3 MHz; buffer 2.5-10 uA;
 gate swing 0.2-4.1 V; this still leaves the C-multiplier covering ~1-10 kHz up to ~MHz, and CFFRC from MHz to 13.56 MHz.
 Not run: real EA, C-multiplier, CFFRC, other corners for E2/E3; search3 stopped at 30/32 combos (partial).
+
+## Addendum 3: ideal output capacitor sweep with E3 (phase2/ceff_target.py, results_ceff_target.md)
+E3 (PZ UGB 3M, Amid 0, Ib 10u, A0 66), TT27, cases 2.4 V/20 mA, 2.0 V/1 mA, 5.0 V/20 mA.
+- PM: fine for Ceff <= 300 pF (44-98 deg; 44 deg at 2.0 V/1 mA, 300 pF); breaks at >= 3 nF (6-46 deg).
+- PSR at 13.56 MHz (20 mA, 2.4 V): +3 dB (30 pF), +2 (300 pF), -14 (3 nF), -35 (30 nF), -55 (300 nF) -> needs ~100 nF alone for -45 dB.
+- PSR at 100 kHz stays ~-22 dB for every Ceff up to 300 nF; at 1 MHz: needs > 300 nF for -27 dB.
+- f(PSR<-45 dB) does not move with Ceff (stays 7.4-8.6 kHz): mid-band 8 kHz-10 MHz is not helped by a shunt capacitor.
+Conclusion (model-limited, CFFRC/gate tracking not modeled): a shunt C-multiplier cannot supply the 45 dB mid-band rejection at 20 mA
+(needs ~0.1-1 uF); a realistic effective Ceff target for stabilization is 30-300 pF. Mid/high band must come from gate tracking / CFFRC.
