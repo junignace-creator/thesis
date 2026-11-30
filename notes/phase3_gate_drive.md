@@ -52,3 +52,18 @@ Choice: Rz = 80 kohm (zero ~0.66 MHz): PM 65-79 deg at all 7 points (meets the 6
 Gap to 45 dB: ~20 dB at heavy load / low VIN between ~200 kHz and 13.56 MHz (gds path + loop rolloff), ~9 dB at 5 V/1 mA.
 Behavioral reference (two-path + tracking + 4 nF) was -32 dB worst; the real single-path core is ~7 dB short of that.
 Still ideal: 1 uA references, buffer bias sources, Rz/Cc, VREF, c-multiplier. TT only.
+
+# Phase 3, step 5: fast path (phase3/loop_real.py; fast.log = ideal, fastreal.log = transistor)
+Ideal fast path (high-passed VCCS into eo, HP 100 kHz), Rz 80k, 4 nF c-mult, TT:
+| gf | PM | UGF | 45 dB to | 1 MHz | 13.56 MHz | worst in-band |
+| 0 | 65-79 | 1.5-8 MHz | 71-282 kHz | -26..-37 | -26..-45 | -25..-36 |
+| 0.3 mS | 78-85 | 8-37 MHz | 0.9-2.5 MHz | -44..-52 | -29..-34 | -30..-34 |
+| 1 mS | 52-89 | 21-89 MHz | 2.0 MHz | ~-51 | ~-27 | ~-28 |
+| 3 mS | crossover > 100 MHz at 5 of 7 points | | 1.8 MHz | ~-50 | ~-27 | ~-28 |
+-> 0.3 mS is the useful amount: 45 dB band x10, worst in-band now at 13.56 MHz (gds path), ~11-15 dB short.
+Transistor attempt 1 (second NMOS pair, gates AC-coupled 0.2 pF/50 Mohm, drains into fold nodes f1/f2, top PMOS current raised; tail 20/30/60 uA ideal):
+WORSE: T0 dropped 81 -> 58-75 dB, 1 kHz PSR -62 -> -31..-35 dB, a flat ~-24 dB supply path from 10 kHz to 1 MHz appeared, VOUT offset up to +17 mV,
+PM 11-63 deg (20/30 uA); 60 uA case broken (UGF 10-40 kHz). Likely causes: extra short-channel drain conductance and higher current at the fold
+nodes cut the core gain; the source of the flat supply path is not identified. Approach rejected as-is.
+Idea for attempt 2: no separate pair; scale the main core ~4.5x in current (gm1 ~0.385 mS) with Cc x4.5 (~13.5 pF to VIN) and Rz 80k:
+same slow-path UGB, mid-band gain gm1*Rz ~30 dB, eo parasitic pole pushed up -> should mimic the ideal 0.3 mS fast path.
