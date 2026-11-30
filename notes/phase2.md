@@ -73,3 +73,20 @@ E3 (PZ UGB 3M, Amid 0, Ib 10u, A0 66), TT27, cases 2.4 V/20 mA, 2.0 V/1 mA, 5.0 
 - f(PSR<-45 dB) does not move with Ceff (stays 7.4-8.6 kHz): mid-band 8 kHz-10 MHz is not helped by a shunt capacitor.
 Conclusion (model-limited, CFFRC/gate tracking not modeled): a shunt C-multiplier cannot supply the 45 dB mid-band rejection at 20 mA
 (needs ~0.1-1 uF); a realistic effective Ceff target for stabilization is 30-300 pF. Mid/high band must come from gate tracking / CFFRC.
+
+## Decision log
+- Working Iq budget: ~40 uA total (user: current is not a hard limit; efficiency at 1 mA load is the real cost). Target EA: UGB ~3 MHz, PZ comp, buffer 10-25 uA.
+- Dropout: load-dependent (user decision), see addendum above.
+
+## Addendum 4: re-run with output capacitor (phase2/redo2.py, results_redo2.md, redo2.json)
+Load-dependent dropout points (SS85/TT) + TT at 5 V; A0 66 dB; PZ UGB 3 MHz Amid 0 dB.
+| EA | Ceff | PM range | worst PM at | loop UGF | f(PSR<-45) | PSR 100k | PSR 13.56M |
+| E3 Ib 10u | 30 pF | 55-102 | TT 5V/1mA | 7.6-17 MHz | 7.4-8.6 kHz | -22..-23 | +2..+7 |
+| E3 Ib 10u | 100 pF | 48-96 | TT 5V/1mA | 6.6-13 | same | same | +1..+7 |
+| E3 Ib 10u | 300 pF | 40-84 | TT 5V/1mA | 3.5-9 | same | same | -9..+4 |
+| E3b Ib 25u | 30 pF | 56-110 | TT 5V/1mA | 16-34 | same | same | +3..+7 |
+| E3b Ib 25u | 100 pF | 59-102 | TT 5V/5mA | 8-24 | same | same | +3..+6 |
+| E3b Ib 25u | 300 pF | 51-94 | TT 5V/1mA | 4-14 | same | same | -6..+5 |
+Findings: Ceff changes PM (E3 falls to 40 deg at 300 pF; E3b keeps >= 51 deg) but does not move the 8 kHz PSR coverage or 100 kHz PSR;
+13.56 MHz PSR improves only ~10 dB at 300 pF. Working point: E3b + Ceff ~100 pF (PM >= 59 deg). Loop UGF of 8-24 MHz still needs a
+real EA with >50 MHz mid-band bandwidth (unproven). Model remains ideal EA/buffer/Ceff; CFFRC and gate tracking not modeled.
