@@ -1,0 +1,85 @@
+#!/usr/bin/env python3 -I
+"""Phase 2: LDO loop with REAL 5 V pass PMOS + BEHAVIORAL EA (gm stage + buffer) + ideal Ceff at output.
+Assumptions (mine): VOUT 1.8, VREF 0.9 (beta .5), Ceff = ideal C at VOUT (stands in for C-multiplier), EA has no own PSR."""
+import subprocess, os, math, cmath, tempfile
+PDK = "/home/johni/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
+PASSM = "sky130_fd_pr__pfet_g5v0d10v5"
+def deck(vin, il, corner="tt", temp=27, a0db=60, ugb=5e6, ib=2.5e-6, ceff=100e-12, mode="T",
+         w_m=202, l=0.5, goff=None, fmax=1e8):
+    gm1 = 100e-6; A0 = 10 ** (a0db / 20); R1 = A0 / gm1; C1 = gm1 / (2 * math.pi * ugb)
+    rb = 1.0 / (15 * ib); rl = 1.8 / il
+    # DC gate level guess for the bias battery (tracks nothing: ac 0)
+    if goff is None: goff = vin - 1.3
+    Lfb = "Vt vfb fbd dc 0 ac 1" if mode == "T" else "Rfb fbd vfb 1m"
+    vin_ac = "ac 1" if mode == "psr" else ""
+    return f"""* ldo loop {mode}
+.lib {PDK} {corner}
+.temp {temp}
+Vin vin 0 {vin} {vin_ac}
+Vref vp 0 0.9
+X1 out g vin vin {PASSM} w=10 l={l} m={w_m}
+RL out 0 {rl}
+Ceff out 0 {ceff}
+Rd1 out fbd 100k
+Rd2 fbd 0 100k
+{Lfb}
+G1 0 n1 vfb vp {gm1}
+R1 n1 0 {R1}
+C1 n1 0 {C1}
+Voff n1b n1 {goff}
+Eb nb 0 n1b 0 1
+Rb nb g {rb}
+.control
+set wr_singlescale
+set numdgt=8
+op
+print v(out) v(g) v(fbd) v(vfb) i(Vin)
+print @m.x1.m{PASSM}[gm] @m.x1.m{PASSM}[gds] @m.x1.m{PASSM}[id] @m.x1.m{PASSM}[cgg]
+ac dec 25 10 {fmax}
+wrdata OUTFILE v(fbd) v(vfb) v(out) v(g)
+.endc
+.end
+"""
+def run(**kw):
+    d = deck(**kw); fd, p = tempfile.mkstemp(suffix=".cir", dir=os.path.dirname(os.path.abspath(__file__)))
+    outf = p + ".dat"; open(p, "w").write(d.replace("OUTFILE", outf)); os.close(fd)
+    r = subprocess.run(["ngspice", "-b", p], capture_output=True, text=True)
+    op = {}
+    for line in r.stdout.splitlines():
+        if "=" in line and (line.strip().startswith(("v(", "i(", "@m"))):
+            k, v = line.split("="); op[k.strip()] = float(v)
+    try:
+        rows = [list(map(float, x.split())) for x in open(outf)]
+    except FileNotFoundError:
+        print(r.stdout[-1500:]); raise
+    os.remove(p); os.remove(outf)
+    f = [r_[0] for r_ in rows]
+    cx = lambda r_, k: complex(r_[k], r_[k + 1])
+    fb = [cx(r_, 1) / cx(r_, 3) for r_ in rows]; out = [cx(r_, 5) for r_ in rows]; g = [cx(r_, 7) for r_ in rows]
+    return op, f, fb, out, g
+def margins(f, T):
+    """T = -v(fbd)/1. returns dc dB, ugf Hz, PM deg (None if never crosses)"""
+    T = [-x for x in T]
+    mag = [abs(x) for x in T]; ph = []
+    prev = None; off = 0
+    for x in T:  # unwrap
+        a = math.degrees(cmath.phase(x))
+        if prev is not None:
+            while a + off - prev > 180: off -= 360
+            while a + off - prev < -180: off += 360
+        prev = a + off; ph.append(prev)
+    ugf = pm = None
+    for i in range(1, len(f)):
+        if mag[i - 1] >= 1 > mag[i]:
+            a = (math.log(mag[i - 1])) / (math.log(mag[i - 1]) - math.log(mag[i]))
+            ugf = f[i - 1] * (f[i] / f[i - 1]) ** a
+            pm = 180 + ph[i - 1] + a * (ph[i] - ph[i - 1]); break
+    return 20 * math.log10(mag[0]), ugf, pm
+def psr(f, out, fs=(1e3, 1e5, 1e6, 13.56e6)):
+    res = []
+    for ft in fs:
+        i = min(range(len(f)), key=lambda k: abs(math.log(f[k] / ft))); res.append(20 * math.log10(abs(out[i])))
+    return res
+if __name__ == "__main__":
+    op, f, fb, out, g = run(vin=2.0, il=20e-3, mode="T")
+    print(op); print(margins(f, fb))
