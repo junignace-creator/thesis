@@ -19,3 +19,19 @@ Findings:
 - Budget conflict: 200 uA buffer + EA core ~20 uA + c-multiplier ~160 uA + divider 9 uA ~ 390 uA > 300 uA target. 100 uA buffer (~5%) fits.
 - Body effect rules out substrate-body NMOS followers (incl. native): the follower must be in an isolated p-well (deep n-well).
 Unverified: real (non-ideal) bias current sources and their VIN coupling; deep n-well availability/rules for nfet_g5v0d10v5; corners; Rout check of the core.
+
+# Phase 3, step 3: EA core tracking bench (phase3/ea_core.py, ea_core.json)
+Old NMOS-input folded cascode (wide-swing NMOS mirror, real cascode bias, ideal 1 uA refs), VREF 1.2 V (user OK), Cc = 3 pF at the high-Z
+node, complementary buffer 100+100 uA (ideal sources), real pass gate, VOUT held 1.8 V, gate DC forced to the operating level. TT27.
+| point | A0 | f-3dB | UGB (to gate) | 1-k at gate, Cc->gnd: 100k / 13.56M | Cc->VIN: 1k / 100k / 1M / 13.56M |
+| 2.0 V/1 mA | 65.5 dB | 1.4 kHz | 2.5 MHz | 97% / 96% | 79% / 3.5% / 3.3% / 4.2% |
+| 2.4 V/20 mA | 66.5 dB | 1.3 kHz | 2.5 MHz | 97% / 96% | 76% / 3.5% / 3.3% / 4.1% |
+| 5.0 V/1 mA | 60.7 dB | 2.5 kHz | 2.5 MHz | 97% / 96% | 79% / 3.6% / 2.9% / 3.8% |
+| 5.0 V/20 mA | 64.8 dB | 1.6 kHz | 2.5 MHz | 97% / 96% | 74% / 3.1% / 2.8% / 3.6% |
+Iq (core + buffer) 213 uA. Core output (eo) 0.74 V at low VIN, VIN-1.1..1.5 at 5 V: inside the folded cascode swing.
+Findings:
+- A Type-A topology is not required: referencing the compensation cap to VIN makes the high-Z node (and the gate) track VIN
+  above the EA pole (~1-3 kHz), 1-k ~3-4% from 100 kHz to 13.56 MHz, meeting G2 (<= 5%). Below the pole the 60-66 dB loop gain covers PSR.
+- With Cc to ground the gate does not track at all (1-k ~96-97%): the old EA's grounded caps would have thrown away the ~20 dB.
+- A0 60.7 dB at 5 V (old known issue) is below 66 dB but above the ~52 dB needed at 5 V. UGB 2.5 MHz ~ target 3 MHz.
+Not yet: two-path fast path, real reference currents, corners, closed loop with real core.
