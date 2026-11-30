@@ -9,8 +9,8 @@ PDK = "/home/johni/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
 HERE = os.path.dirname(os.path.abspath(__file__))
 N = "sky130_fd_pr__nfet_g5v0d10v5"; P = "sky130_fd_pr__pfet_g5v0d10v5"
 VREF = 1.2
-def core(it=6e-6, ipt=5e-6, casl=0.8):
-    mt = int(round(2 * it / 1e-6)); mp = int(round(2 * ipt / 1e-6)); mc = int(round(4 * casl))
+def core(it=6e-6, ipt=5e-6, casl=0.8, sc=1):
+    mt = int(round(2 * it / 1e-6)); mp = int(round(2 * ipt / 1e-6)); mc = int(round(4 * casl * sc)); mi = int(round(2 * sc))
     return f"""Iref1 vin vbt 1e-6
 XMb1 vbt vbt 0 0 {N} w=10 l=1.0 m=2
 XM5 tail vbt 0 0 {N} w=10 l=1.0 m={mt}
@@ -20,16 +20,16 @@ Xmbp2 vbnc vbp vin vin {P} w=10 l=1.0 m=2
 XmbN vbnc vbnc 0 0 {N} w=10 l=20 m=1
 Xmb4n vbpc vbt 0 0 {N} w=10 l=1.0 m=2
 XmbP4 vbpc vbpc vin vin {P} w=10 l=16 m=1
-XM1 f1 vp tail 0 {N} w=10 l=1.0 m=2
-XM2 f2 vfb tail 0 {N} w=10 l=1.0 m=2
+XM1 f1 vp tail 0 {N} w=10 l=1.0 m={mi}
+XM2 f2 vfb tail 0 {N} w=10 l=1.0 m={mi}
 XM3 f1 vbp vin vin {P} w=10 l=1.0 m={mp}
 XM4 f2 vbp vin vin {P} w=10 l=1.0 m={mp}
 XM6 n1 vbpc f1 vin {P} w=10 l={casl} m={mc}
 XM7 eo vbpc f2 vin {P} w=10 l={casl} m={mc}
 XM8 n1 vbnc m1 0 {N} w=10 l={casl} m={mc}
 XM9 eo vbnc m2 0 {N} w=10 l={casl} m={mc}
-XM10 m1 n1 0 0 {N} w=10 l=1.0 m=2
-XM11 m2 n1 0 0 {N} w=10 l=1.0 m=2
+XM10 m1 n1 0 0 {N} w=10 l=1.0 m={mi}
+XM11 m2 n1 0 0 {N} w=10 l=1.0 m={mi}
 """
 def deck(vin, vg, mode, cc=3e-12, ccref="gnd", ib=100e-6, corner="tt", temp=27):
     ccn = "0" if ccref == "gnd" else "vin"

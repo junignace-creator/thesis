@@ -67,3 +67,15 @@ PM 11-63 deg (20/30 uA); 60 uA case broken (UGF 10-40 kHz). Likely causes: extra
 nodes cut the core gain; the source of the flat supply path is not identified. Approach rejected as-is.
 Idea for attempt 2: no separate pair; scale the main core ~4.5x in current (gm1 ~0.385 mS) with Cc x4.5 (~13.5 pF to VIN) and Rz 80k:
 same slow-path UGB, mid-band gain gm1*Rz ~30 dB, eo parasitic pole pushed up -> should mimic the ideal 0.3 mS fast path.
+
+# Phase 3, step 6: scaled core instead of a fast pair (phase3/scaled.log, loop_scaled.json)
+Whole signal path scaled (same current density), Cc scaled to keep slow UGB, 4 nF c-mult, TT.
+| sc / Cc / Rz | PM range | UGF | 45 dB to | 1 MHz | 13.56 MHz | worst in-band |
+| 1 / 3 pF / 80k (baseline) | 65-79 | 1.5-8 MHz | 71-282 kHz | -26..-37 | -26..-45 | -25..-36 |
+| 3 / 9 pF / 80k | -2..73 | 3.6-17 MHz | 79-794 kHz | -36..-44 | -5..-31 | -12..-31 |
+| 4.5 / 13.5 pF / 50k | 0..74 | 3.2-15 MHz | 79-501 kHz | -35..-39 | +6..-29 | -2..-26 |
+| 4.5 / 13.5 pF / 80k | 17..61, 4 points no clean crossover | | 89-501 kHz | -37..-39 | 0..-25 | +12..-19 |
+| 4.5 / 13.5 pF / 120k | 33..35, 5 points no clean crossover | | 100-501 kHz | -39 | -6..-23 | -3..-11 |
+Result: scaling helps 1 MHz (~+8 dB) but the loop crossover at heavy load moves to 10-17 MHz, into poles the ideal fast path did not have
+(EA internal poles: NMOS mirror node n1, fold nodes, larger device caps at eo; buffer; c-mult ESL), and PM collapses at 5 V/20 mA and 2.4 V/20 mA.
+Rejected. Baseline stays sc 1 / Cc 3 pF to VIN / Rz 80k. A fast path only pays off if the EA's own non-dominant poles are pushed above ~50 MHz.
