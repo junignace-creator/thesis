@@ -5,7 +5,7 @@ import subprocess, os, math, cmath, tempfile
 PDK = "/home/johni/.ciel/sky130A/libs.tech/combined/sky130.lib.spice"
 PASSM = "sky130_fd_pr__pfet_g5v0d10v5"
 def deck(vin, il, corner="tt", temp=27, a0db=60, ugb=5e6, ib=2.5e-6, ceff=100e-12, mode="T",
-         w_m=202, l=0.5, goff=None, fmax=1e8, amid_db=None, cp=100e-15, casc_vcs=None):
+         w_m=202, l=0.5, goff=None, fmax=1e8, amid_db=None, cp=100e-15, casc_vcs=None, fast_db=None, fast_pole=50e6, cm=None):
     gm1 = 100e-6; A0 = 10 ** (a0db / 20); R1 = A0 / gm1; C1 = gm1 / (2 * math.pi * ugb)
     rb = 1.0 / (15 * ib); rl = 1.8 / il
     # DC gate level guess for the bias battery (tracks nothing: ac 0)
@@ -13,6 +13,13 @@ def deck(vin, il, corner="tt", temp=27, a0db=60, ugb=5e6, ib=2.5e-6, ceff=100e-1
     Lfb = "Vt vfb fbd dc 0 ac 1" if mode == "T" else "Rfb fbd vfb 1m"
     OP2 = '' if casc_vcs is None else f'print v(d1) @m.x2.m{PASSM}[gm] @m.x2.m{PASSM}[gds]'
     vin_ac = "ac 1" if mode == "psr" else ""
+    if cm is None: CEFFLINE = f"Ceff out 0 {ceff}"
+    else:
+        CEFFLINE = (f"Lcm out ncl {cm['esl']}\nRcm ncl ncr {cm['esr']}\nCcm ncr 0 {cm['ceq']}\nC1l out 0 {cm['c1']}")
+    if fast_db is None: FAST = ""; VN = "n1"
+    else:
+        af = 10 ** (fast_db / 20); rf = af / gm1; cf = 1 / (2 * math.pi * fast_pole * rf)
+        FAST = f"G2 0 n2 vfb vp {gm1}\nR2 n2 0 {rf}\nC2 n2 0 {cf}\nBs n3 0 V=V(n1)+V(n2)"; VN = "n3"
     if casc_vcs is None: PASSDEV = f"X1 out g vin vin {PASSM} w=10 l={l} m={w_m}"
     else: PASSDEV = (f"X1 d1 g vin vin {PASSM} w=10 l={l} m={w_m}\nX2 out vc d1 vin {PASSM} w=10 l={l} m={w_m}\n"
                      f"Vc vin vc {casc_vcs}")
@@ -25,14 +32,15 @@ Vin vin 0 {vin} {vin_ac}
 Vref vp 0 0.9
 {PASSDEV}
 RL out 0 {rl}
-Ceff out 0 {ceff}
+{CEFFLINE}
 Rd1 out fbd 100k
 Rd2 fbd 0 100k
 {Lfb}
 G1 0 n1 vfb vp {gm1}
 R1 n1 0 {R1}
 {CZ}
-Voff n1b n1 {goff}
+{FAST}
+Voff n1b {VN} {goff}
 Eb nb 0 n1b 0 1
 Rb nb g {rb}
 .control

@@ -90,3 +90,15 @@ Load-dependent dropout points (SS85/TT) + TT at 5 V; A0 66 dB; PZ UGB 3 MHz Amid
 Findings: Ceff changes PM (E3 falls to 40 deg at 300 pF; E3b keeps >= 51 deg) but does not move the 8 kHz PSR coverage or 100 kHz PSR;
 13.56 MHz PSR improves only ~10 dB at 300 pF. Working point: E3b + Ceff ~100 pF (PM >= 59 deg). Loop UGF of 8-24 MHz still needs a
 real EA with >50 MHz mid-band bandwidth (unproven). Model remains ideal EA/buffer/Ceff; CFFRC and gate tracking not modeled.
+- Budget update (user): total Iq up to ~300 uA is acceptable for now (no hard limit). Reference: Zarate-Roldan 2016 uses ~270 uA (derived from 97.4% at 10 mA).
+
+## Addendum 5: Zarate-Roldan 2016 structure on a PMOS pass device (phase2/sweep_cm.py, results_sweep_cm.md, sweep_cm.json)
+Paper (notes/zarate-roldan2016.txt): NMOS pass + charge pump, c-multiplier ~4 nF (40 pF x MF 100, ESR 1.2 ohm, ESL 0.8 nH, SRF ~37 MHz),
+EA with deliberately low DC gain, UGF 20 MHz PM 106 deg, PSR -39 dB to 20 MHz measured (not 45), Iq ~270 uA (derived), needs C1 >= ~200 pF.
+Model: slow path (A0 66 dB, UGB 3 MHz) + fast flat path Af (pole 50 MHz) + Ceq/ESR/ESL + C1; PMOS 5 V pass, TT27.
+Results (16 combos x 4 load/VIN points): PM 44-85 deg (Ceq 4 nF, Af 20 dB, Ib 100 uA: 85 deg), loop UGF 1-29 MHz, stable with C1=0 (real c-mult parasitics not modeled).
+PSR did NOT improve: f(PSR<-45 dB) stays ~9 kHz; worst-case PSR 100 kHz -23 dB; 1 MHz -4 (Af 10) / -14 dB (Af 20); 13.56 MHz -6..-16 dB.
+ESR test (4 nF, ESR 1.2 -> 0.01 ohm): PSR unchanged, so ESR is NOT the floor; Zc(13.56 MHz, 4 nF) = 2.9 ohm and PSR ~ (gm+gds)*Zc = 0.08 S * 2.9 ohm = -13 dB.
+Needed for -45 dB at 13.56 MHz, 20 mA PMOS: Zc <= ~0.07 ohm -> Ceq >= ~170 nF (MF ~ 4000 from 40 pF): not practical.
+Why the paper works and we don't: NMOS follower pass makes the supply path 1/(gm*rds), not gm; PMOS ripple enters through gm (~0 dB), so only
+gate tracking / CFFRC cancellation (or an NMOS pass + charge pump, excluded by thesis Table 2) can reach 45 dB.
