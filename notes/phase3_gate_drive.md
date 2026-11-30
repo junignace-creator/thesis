@@ -79,3 +79,14 @@ Whole signal path scaled (same current density), Cc scaled to keep slow UGB, 4 n
 Result: scaling helps 1 MHz (~+8 dB) but the loop crossover at heavy load moves to 10-17 MHz, into poles the ideal fast path did not have
 (EA internal poles: NMOS mirror node n1, fold nodes, larger device caps at eo; buffer; c-mult ESL), and PM collapses at 5 V/20 mA and 2.4 V/20 mA.
 Rejected. Baseline stays sc 1 / Cc 3 pF to VIN / Rz 80k. A fast path only pays off if the EA's own non-dominant poles are pushed above ~50 MHz.
+
+# Phase 3, step 7: EA internal poles (phase3/ea_poles.py, ea_poles.json), TT, 2.4 V/20 mA and 5 V/20 mA
+Node self-poles (1 A AC injected into the node), baseline core (sc 1, Cc 3 pF + Rz 80k to VIN):
+  tail 224 MHz | f1 (fold, mirror side) ~100 MHz | n1 (mirror) ~71 MHz | g (gate, buffer out, 725 ohm) ~89 MHz | x1 (PMOS follower out) > 1 GHz
+  f2, m2, eo: dominated by the Rz-Cc branch (low-frequency corner ~2 kHz = the EA pole); |Z(eo)| at 10 MHz ~ 78 kohm ~ Rz.
+Open-loop vp -> eo vs the ideal gm*(Rz + 1/sCc) shape: excess phase -3 deg @1 MHz, -9 @3 MHz, -27 @10 MHz, -81 @30 MHz (-3 dB @30 MHz);
+to the gate: -4 / -11 / -34 / -101 deg (buffer adds ~7 deg at 10 MHz). Same at 2.4 V and 5 V.
+Interpretation: the main excess phase is the eo node's own pole, Rz x Cp(eo) with Cp ~0.1 pF -> ~20 MHz (Cp = M7/M9 drain caps + buffer PMOS gate),
+then mirror n1 (~71 MHz), gate/buffer (~89 MHz), fold node f1 (~100 MHz). In the 4.5x core all device caps grow (f1 corner collapses to ~2 MHz),
+which explains its PM collapse.
+Levers: shrink Cp(eo) (narrower M7/M9 cascodes, smaller buffer PMOS input device), keep Rz moderate; then a modest fast path could work.
